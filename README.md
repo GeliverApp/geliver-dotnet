@@ -43,6 +43,8 @@ Yerelde derleme için: `dotnet build src/Geliver.Sdk`
 
 ## Hızlı Başlangıç
 
+API token’ının bağlı olduğu organizasyonu `var org = await client.Organizations.GetCurrentAsync();` ile alabilirsiniz. `org.OrganizationID` organizasyonun kimliğidir. Varsayılan gönderici adresi tanımlı değilse `org.DefaultSenderAddressID` değeri `null` olur.
+
 ```csharp
 using Geliver.Sdk;
 

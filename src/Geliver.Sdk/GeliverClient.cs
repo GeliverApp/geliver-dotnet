@@ -457,5 +457,9 @@ public class OrganizationsResource
 {
     private readonly GeliverClient _c;
     internal OrganizationsResource(GeliverClient c) { _c = c; }
+    /// <summary>Get the organization and default sender address IDs for this API token.</summary>
+    public Task<Models.CurrentOrganization?> GetCurrentAsync(CancellationToken ct = default) =>
+        _c.RequestAsync<Models.CurrentOrganization>(HttpMethod.Get, "/organizations/me", null, null, ct);
+
     public Task<Models.Organization?> GetBalanceAsync(string organizationId, CancellationToken ct = default) => _c.RequestAsync<Models.Organization>(HttpMethod.Get, $"/organizations/{Uri.EscapeDataString(organizationId)}/balance", null, null, ct);
 }

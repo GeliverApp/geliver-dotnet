@@ -3,6 +3,14 @@ using System.Collections.Generic;
 using System.Text.Json.Serialization;
 namespace Geliver.Sdk.Models;
 
+/// <summary>CurrentOrganization model</summary>
+public class CurrentOrganization {
+  /// <summary>ID of the organization associated with the API token.</summary>
+  public string OrganizationID { get; set; } = null!;
+  /// <summary>ID of the default sender address, or null if none is configured.</summary>
+  public string? DefaultSenderAddressID { get; set; }
+}
+
 /// <summary>Address model</summary>
 public class Address {
   public string? Address1 { get; set; }

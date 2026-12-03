@@ -6,10 +6,14 @@ This file documents notable changes in the SDK.
 
 ## Sürüm / Version
 
-- Türkçe: Bu değişiklikler `1.2.0` sürümünde yer alır.
-- English: These changes are included in version `1.2.0`.
+- Türkçe: Bu değişiklikler `1.3.0` sürümünde yer alır.
+- English: These changes are included in version `1.3.0`.
 
 ## Türkçe
+
+### 1.3.0
+
+- `Organizations.GetCurrentAsync()` API token’ına bağlı organizasyonun kimliğini ve varsa varsayılan gönderici adresinin kimliğini döndürür.
 
 ### 1.2.0
 
@@ -35,6 +39,10 @@ This file documents notable changes in the SDK.
 - README ve örnekler, etiketin daha sonra `Transactions.AcceptOfferAsync(...)` ile satın alınabileceğini açıklar.
 
 ## English
+
+### 1.3.0
+
+- `Organizations.GetCurrentAsync()` returns the organization ID for the API token and the default sender address ID, if configured.
 
 ### 1.2.0
 

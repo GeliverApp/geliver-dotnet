@@ -8,6 +8,9 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,6 +22,13 @@ jobs:
             10.0.x
       - run: dotnet restore Geliver.Sdk.sln
       - run: dotnet test Geliver.Sdk.sln --configuration Release --no-restore
-      - run: dotnet pack src/Geliver.Sdk/Geliver.Sdk.csproj -c Release -o ./nupkgs --no-restore
+      - run: dotnet pack src/Geliver.Sdk/Geliver.Sdk.csproj -c Release -o "$RUNNER_TEMP/nuget" --no-restore
+      - name: Sign in to NuGet with OIDC
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ercu
       - name: Publish to NuGet
-        run: dotnet nuget push ./nupkgs/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "$RUNNER_TEMP"/nuget/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

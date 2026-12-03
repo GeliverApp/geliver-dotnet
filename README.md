@@ -400,12 +400,6 @@ var txOwn = await client.Transactions.CreateWithRecipientAddressAsync(new Create
 });
 ```
 
-## NuGet yayını
-
-`vX.Y.Z` tag’i gönderildiğinde `publish.yml` SDK’yı test eder ve paketler. GitHub Actions, yayın adımında OIDC ile NuGet’ten kısa ömürlü bir anahtar alır.
-
-Paket sahibi `ercu` için NuGet Trusted Publishing ayarlarında GitHub sahibi `GeliverApp`, depo `geliver-dotnet` ve workflow dosyası `publish.yml` olmalıdır. Environment alanını boş bırakın. Yayın yetkisini `Geliver.Sdk` paketinin yeni sürümleriyle sınırlayın. [NuGet Trusted Publishing ayarları](https://www.nuget.org/account/trustedpublishing)
-
 ---
 
 [![Geliver Kargo Pazaryeri](https://geliver.io/geliverlogo.png)](https://geliver.io/)

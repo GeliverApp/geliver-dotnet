@@ -6,10 +6,14 @@ This file documents notable changes in the SDK.
 
 ## Sürüm / Version
 
-- Türkçe: Bu değişiklikler `1.3.0` sürümünde yer alır.
-- English: These changes are included in version `1.3.0`.
+- Türkçe: Bu değişiklikler `1.3.1` sürümünde yer alır.
+- English: These changes are included in version `1.3.1`.
 
 ## Türkçe
+
+### 1.3.1
+
+- `Organizations.GetCurrentAsync()` metodunu içeren NuGet paketi için yayın süreci Trusted Publishing kullanır.
 
 ### 1.3.0
 
@@ -39,6 +43,10 @@ This file documents notable changes in the SDK.
 - README ve örnekler, etiketin daha sonra `Transactions.AcceptOfferAsync(...)` ile satın alınabileceğini açıklar.
 
 ## English
+
+### 1.3.1
+
+- The release workflow uses NuGet Trusted Publishing for the package containing `Organizations.GetCurrentAsync()`.
 
 ### 1.3.0
 

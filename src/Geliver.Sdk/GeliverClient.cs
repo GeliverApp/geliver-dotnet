@@ -10,7 +10,7 @@ namespace Geliver.Sdk;
 public partial class GeliverClient
 {
     public const string DefaultBaseUrl = "https://api.geliver.io/api/v1";
-    public const string Version = "1.3.1";
+    public const string Version = "2.0.0";
 
     private readonly HttpClient _http;
     private readonly int _maxRetries;
@@ -108,22 +108,6 @@ public partial class GeliverClient
 }
 
 // Use generated models from Geliver.Sdk.Models instead of local records.
-
-public static class Webhooks
-{
-    public static bool Verify(string body, IDictionary<string, string> headers, bool enableVerification = false, string? secret = null)
-    {
-        if (!enableVerification) return true;
-        headers.TryGetValue("X-Signature", out var sig);
-        headers.TryGetValue("x-signature", out var sig2);
-        headers.TryGetValue("X-Timestamp", out var ts);
-        headers.TryGetValue("x-timestamp", out var ts2);
-        var signature = sig ?? sig2; var timestamp = ts ?? ts2;
-        if (string.IsNullOrEmpty(signature) || string.IsNullOrEmpty(timestamp) || string.IsNullOrEmpty(secret)) return false;
-        // Future: compute HMAC(secret, $"{timestamp}." + body) and compare
-        return false;
-    }
-}
 
 internal static class ShipmentRequestHelpers
 {
@@ -393,6 +377,7 @@ public class WebhooksResource
     public Task<List<Models.Webhook>?> ListTypedAsync(CancellationToken ct = default) => _c.RequestAsync<List<Models.Webhook>>(HttpMethod.Get, "/webhook", null, null, ct);
     public Task<ListEnvelope<List<Models.Webhook>>?> ListWithEnvelopeAsync(CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.Webhook>>>(HttpMethod.Get, "/webhook", null, null, ct);
     public Task<Dictionary<string, object>?> DeleteAsync(string webhookId, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Delete, $"/webhook/{Uri.EscapeDataString(webhookId)}", null, null, ct);
+    public Task<Dictionary<string, object>?> TestByIdAsync(string webhookId, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Put, "/webhook", null, new { id = webhookId }, ct);
     public Task<Dictionary<string, object>?> TestAsync(string type, string url, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Put, "/webhook", null, new { type, url }, ct);
 }
 

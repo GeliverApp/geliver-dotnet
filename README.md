@@ -168,30 +168,29 @@ var createdDirect = await client.Shipments.CreateTestAsync(new {
 
 ## Webhooklar
 
-- `/webhooks/geliver` için bir controller veya minimal API endpoint'i tanımlayın; doğrulama için `Webhooks.Verify(body, headers, enableVerification: false)` kullanabilirsiniz.
+Webhook oluşturma yanıtındaki `data.secret` yalnızca bir kez döner. Bu değeri alıcıda `GELIVER_WEBHOOK_SECRET` olarak saklayın. Doğrulama varsayılan olarak açıktır. Eski alıcı kodunda doğrulamayı kapatan seçeneği kaldırın. JSON'u ayrıştırmadan önce ham gövdeyi doğrulayın. SDK, `X-Geliver-Timestamp`, `X-Geliver-Delivery-Id` ve `X-Geliver-Signature` başlıklarıyla HMAC-SHA256 imzasını ve ±5 dakikalık zaman aralığını kontrol eder.
+
+İmzalanan veri, UTF-8 olarak kodlanmış `timestamp + "." + deliveryID + "."` öneki ile ham gövde baytlarının birleşimidir. Anahtar `data.secret` metninin UTF-8 baytlarıdır. Backend sonucu `v1=<hex>` biçiminde gönderir. Geçersiz imzayı 401 ile reddedin. İmzasız eski bir aboneliği imzalı kullanmak için yeniden oluşturun.
+
+**Tekrar teslimat (idempotency).** Backend bir teslimatı yeniden denerken aynı ID'yi kullanır. İmzayı doğruladıktan sonra aşağıdaki PostgreSQL sorgusunu iş değişikliğiyle aynı transaction içinde çalıştırın. `webhook_receipts.delivery_id` alanı `text PRIMARY KEY` olmalıdır.
+
+```sql
+INSERT INTO webhook_receipts (delivery_id) VALUES ($1)
+ON CONFLICT (delivery_id) DO NOTHING
+RETURNING delivery_id;
+```
+
+Satır dönerse iş değişikliğini uygulayıp commit edin. Satır dönmezse teslimat daha önce işlenmiştir. Her iki durumda da başarılı işlemden sonra 2xx dönün. Geçici bir hata olursa rollback yapıp 5xx dönün ki aynı teslimat tekrar işlenebilsin.
 
 ```csharp
-using System.Linq;
-using System.Text.Json;
-using Geliver.Sdk;
-using Geliver.Sdk.Models;
-
-app.MapPost("/webhooks/geliver", async (HttpRequest req) =>
-{
-    using var reader = new StreamReader(req.Body);
-    var body = await reader.ReadToEndAsync();
-    if (!Webhooks.Verify(body, req.Headers.ToDictionary(k => k.Key, v => string.Join(",", v.Value)), enableVerification: false))
-    {
-        return Results.BadRequest(new { status = "invalid" });
-    }
-    var evt = JsonSerializer.Deserialize<WebhookUpdateTrackingRequest>(body);
-    if (evt?.Event == "TRACK_UPDATED")
-    {
-        Console.WriteLine($"Tracking update: {evt.Data?.TrackingUrl} {evt.Data?.TrackingNumber}");
-    }
-    return Results.Ok(new { status = "ok" });
-});
+var headers = req.Headers.ToDictionary(h => h.Key, h => h.Value.ToString());
+if (!Webhooks.Verify(rawBodyBytes, headers, secret)) return Results.Unauthorized();
+var deliveryId = req.Headers["X-Geliver-Delivery-Id"].ToString();
 ```
+
+[Webhook alıcısı örneği](examples/WebhookServer/Program.cs)
+
+Kayıtlı aboneliğe imzalı test göndermek için `await client.Webhooks.TestByIdAsync(webhookId)` çağrısını kullanın. Yalnızca tür ve URL ile yapılan test imzasız gönderilir.
 
 ## Testler
 

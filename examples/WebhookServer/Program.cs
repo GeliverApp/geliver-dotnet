@@ -16,8 +16,8 @@ app.MapPost("/webhooks/geliver", async (HttpRequest req) =>
     var headers = req.Headers.ToDictionary(h => h.Key, h => h.Value.ToString());
     if (!Geliver.Sdk.Webhooks.Verify(body, headers, secret)) return Results.Unauthorized();
     var deliveryId = req.Headers["X-Geliver-Delivery-Id"].ToString();
-    // Insert deliveryId under a unique key and apply the update in one DB transaction.
-    // A committed duplicate gets 2xx. Roll back transient failures and return 5xx.
+    // If processing for deliveryId already succeeded, return 2xx without repeating it.
+    // On a transient failure, return 5xx so the same delivery can be retried.
     var evt = JsonSerializer.Deserialize<WebhookUpdateTrackingRequest>(body);
     if (evt?.Event == "TRACK_UPDATED")
     {

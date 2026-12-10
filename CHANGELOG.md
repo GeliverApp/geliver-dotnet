@@ -6,12 +6,12 @@ This file documents notable changes in the SDK.
 
 ## Sürüm / Version
 
-- Türkçe: Bu değişiklikler `3.0.0` sürümünde yer alır.
-- English: These changes are included in version `3.0.0`.
+- Türkçe: Bu değişiklikler `2.1.0` sürümünde yer alır.
+- English: These changes are included in version `2.1.0`.
 
 ## Türkçe
 
-### 3.0.0
+### 2.1.0
 
 - `ListPricesAsync` doğrudan desiye göre gruplanmış fiyatları döndürür. Tüm yanıtı sözlük olarak okumak için `ListPricesWithEnvelopeAsync` kullanın.
 
@@ -53,7 +53,7 @@ This file documents notable changes in the SDK.
 
 ## English
 
-### 3.0.0
+### 2.1.0
 
 - `ListPricesAsync` returns the price list grouped by desi. Use `ListPricesWithEnvelopeAsync` to read the full response as a dictionary.
 

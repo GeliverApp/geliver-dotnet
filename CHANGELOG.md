@@ -6,10 +6,14 @@ This file documents notable changes in the SDK.
 
 ## Sürüm / Version
 
-- Türkçe: Bu değişiklikler `2.0.0` sürümünde yer alır.
-- English: These changes are included in version `2.0.0`.
+- Türkçe: Bu değişiklikler `2.1.0` sürümünde yer alır.
+- English: These changes are included in version `2.1.0`.
 
 ## Türkçe
+
+### 2.1.0
+
+- `ListPricesAsync` doğrudan desiye göre gruplanmış fiyatları döndürür. Tüm yanıtı sözlük olarak okumak için `ListPricesWithEnvelopeAsync` kullanın.
 
 ### 2.0.0
 
@@ -48,6 +52,10 @@ This file documents notable changes in the SDK.
 - README ve örnekler, etiketin daha sonra `Transactions.AcceptOfferAsync(...)` ile satın alınabileceğini açıklar.
 
 ## English
+
+### 2.1.0
+
+- `ListPricesAsync` returns the price list grouped by desi. Use `ListPricesWithEnvelopeAsync` to read the full response as a dictionary.
 
 ### 2.0.0
 

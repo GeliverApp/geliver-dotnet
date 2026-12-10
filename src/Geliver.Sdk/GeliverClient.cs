@@ -10,7 +10,7 @@ namespace Geliver.Sdk;
 public partial class GeliverClient
 {
     public const string DefaultBaseUrl = "https://api.geliver.io/api/v1";
-    public const string Version = "2.0.0";
+    public const string Version = "3.0.0";
 
     private readonly HttpClient _http;
     private readonly int _maxRetries;
@@ -47,7 +47,7 @@ public partial class GeliverClient
         Organizations = new OrganizationsResource(this);
     }
 
-    internal async Task<T?> RequestAsync<T>(HttpMethod method, string path, object? query = null, object? body = null, CancellationToken ct = default)
+    internal async Task<T?> RequestAsync<T>(HttpMethod method, string path, object? query = null, object? body = null, CancellationToken ct = default, string? responseProperty = "data")
     {
         var url = (_http.BaseAddress?.ToString() ?? DefaultBaseUrl).TrimEnd('/') + path;
         if (query != null)
@@ -91,7 +91,7 @@ public partial class GeliverClient
                 var addl = doc.RootElement.TryGetProperty("additionalMessage", out var addlEl) ? addlEl.GetString() : null;
                 throw new GeliverApiException(msg, (int)res.StatusCode, code, addl, text);
             }
-            if (doc.RootElement.TryGetProperty("data", out var data))
+            if (responseProperty != null && doc.RootElement.TryGetProperty(responseProperty, out var data))
             {
                 return data.Deserialize<T>(options);
             }
@@ -427,7 +427,12 @@ public class PricesResource
 {
     private readonly GeliverClient _c;
     internal PricesResource(GeliverClient c) { _c = c; }
-    public Task<Dictionary<string, object>?> ListPricesAsync(object query, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Get, "/priceList", query, null, ct);
+    /// <summary>Get price offers grouped by desi from the priceList response field.</summary>
+    public Task<List<PriceListEntry>?> ListPricesAsync(object query, CancellationToken ct = default) =>
+        _c.RequestAsync<List<PriceListEntry>>(HttpMethod.Get, "/priceList", query, null, ct, responseProperty: "priceList");
+
+    /// <summary>Get the full pricing response, including additional fields such as staticPrices.</summary>
+    public Task<Dictionary<string, object>?> ListPricesWithEnvelopeAsync(object query, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Get, "/priceList", query, null, ct, responseProperty: null);
 }
 
 public class GeoResource

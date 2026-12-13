@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -10,7 +11,7 @@ namespace Geliver.Sdk;
 public partial class GeliverClient
 {
     public const string DefaultBaseUrl = "https://api.geliver.io/api/v1";
-    public const string Version = "2.1.0";
+    public const string Version = "2.1.1";
 
     private readonly HttpClient _http;
     private readonly int _maxRetries;
@@ -52,10 +53,10 @@ public partial class GeliverClient
         var url = (_http.BaseAddress?.ToString() ?? DefaultBaseUrl).TrimEnd('/') + path;
         if (query != null)
         {
-            var pairs = from p in query.GetType().GetProperties()
-                        let v = p.GetValue(query)
-                        where v != null
-                        select Uri.EscapeDataString(p.Name) + "=" + Uri.EscapeDataString(Convert.ToString(v)!);
+            var pairs = from pair in ShipmentRequestHelpers.ToDictionary(query)
+                        where pair.Value != null
+                        select Uri.EscapeDataString(pair.Key) + "=" +
+                               Uri.EscapeDataString(Convert.ToString(pair.Value, CultureInfo.InvariantCulture)!);
             var qs = string.Join("&", pairs);
             if (!string.IsNullOrEmpty(qs)) url += "?" + qs;
         }
@@ -71,7 +72,8 @@ public partial class GeliverClient
             using var doc = JsonDocument.Parse(string.IsNullOrEmpty(text) ? "{}" : text);
             if (!res.IsSuccessStatusCode)
             {
-                if (ShouldRetry((int)res.StatusCode) && attempt < _maxRetries)
+                // A failed write may already have been processed by the server.
+                if (method == HttpMethod.Get && ShouldRetry((int)res.StatusCode) && attempt < _maxRetries)
                 {
                     attempt++;
                     await Task.Delay(BackoffDelay(attempt), ct);
@@ -84,6 +86,11 @@ public partial class GeliverClient
             }
             var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true, NumberHandling = JsonNumberHandling.AllowReadingFromString };
             options.Converters.Add(new JsonStringEnumConverter());
+            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+            {
+                if (responseProperty != null) return doc.RootElement.Deserialize<T>(options);
+                return JsonSerializer.SerializeToElement(new { data = doc.RootElement }).Deserialize<T>(options);
+            }
             if (doc.RootElement.TryGetProperty("result", out var r) && r.ValueKind == JsonValueKind.False)
             {
                 var code = doc.RootElement.TryGetProperty("code", out var codeEl) ? codeEl.GetString() : null;
@@ -146,19 +153,24 @@ internal static class ShipmentRequestHelpers
             }
             dict["order"] = orderDict;
         }
-        foreach (var k in new[] { "length", "width", "height", "weight" })
-        {
-            if (dict.TryGetValue(k, out var v) && v is not null) dict[k] = Convert.ToString(v)!;
-        }
+        NormalizeMeasurements(dict);
         if (isTest) dict["test"] = true;
         return dict;
+    }
+
+    public static void NormalizeMeasurements(Dictionary<string, object?> dict)
+    {
+        foreach (var k in new[] { "length", "width", "height", "weight" })
+        {
+            if (dict.TryGetValue(k, out var v) && v is not null) dict[k] = Convert.ToString(v, CultureInfo.InvariantCulture)!;
+        }
     }
 
     public static Dictionary<string, object?> ToDictionary(object body)
     {
         if (body is null) throw new ArgumentNullException(nameof(body));
         if (body is IDictionary<string, object?> dict) return new Dictionary<string, object?>(dict, StringComparer.Ordinal);
-        if (body is IDictionary<string, object> dictObj) return dictObj.ToDictionary(k => k.Key, v => (object?)v.Value, StringComparer.Ordinal);
+        if (body is IDictionary<string, string> dictObj) return dictObj.ToDictionary(k => k.Key, v => (object?)v.Value, StringComparer.Ordinal);
         var result = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var prop in body.GetType().GetProperties())
         {
@@ -187,14 +199,11 @@ public class ShipmentsResource
     public Task<List<Models.Shipment>?> ListAsync(object? query = null, CancellationToken ct = default) => _c.RequestAsync<List<Models.Shipment>>(HttpMethod.Get, "/shipments", query, null, ct);
 
     /// <summary>List shipments returning full envelope (pagination info + data).</summary>
-    public Task<ListEnvelope<List<Models.Shipment>>?> ListWithEnvelopeAsync(object? query = null, CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.Shipment>>>(HttpMethod.Get, "/shipments", query, null, ct);
+    public Task<ListEnvelope<List<Models.Shipment>>?> ListWithEnvelopeAsync(object? query = null, CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.Shipment>>>(HttpMethod.Get, "/shipments", query, null, ct, responseProperty: null);
     public Task<Models.Shipment?> UpdatePackageAsync(string shipmentId, object body, CancellationToken ct = default)
     {
-        var dict = body.GetType().GetProperties().ToDictionary(p => p.Name, p => p.GetValue(body));
-        foreach (var k in new[] { "length", "width", "height", "weight" })
-        {
-            if (dict.TryGetValue(k, out var v) && v is not null) dict[k] = Convert.ToString(v)!;
-        }
+        var dict = ShipmentRequestHelpers.ToDictionary(body);
+        ShipmentRequestHelpers.NormalizeMeasurements(dict);
         return _c.RequestAsync<Models.Shipment>(HttpMethod.Patch, $"/shipments/{Uri.EscapeDataString(shipmentId)}", null, dict, ct);
     }
     public Task<Models.Shipment?> CancelAsync(string shipmentId, CancellationToken ct = default) => _c.RequestAsync<Models.Shipment>(HttpMethod.Delete, $"/shipments/{Uri.EscapeDataString(shipmentId)}", null, null, ct);
@@ -361,9 +370,9 @@ public class AddressesResource
         dict["isRecipientAddress"] = true;
         return _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Post, "/addresses", null, dict, ct);
     }
-    public Task<Dictionary<string, object>?> ListAsync(object? query = null, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Get, "/addresses", query, null, ct);
+    public Task<Dictionary<string, object>?> ListAsync(object? query = null, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Get, "/addresses", query, null, ct, responseProperty: null);
     public Task<List<Models.Address>?> ListTypedAsync(object? query = null, CancellationToken ct = default) => _c.RequestAsync<List<Models.Address>>(HttpMethod.Get, "/addresses", query, null, ct);
-    public Task<ListEnvelope<List<Models.Address>>?> ListWithEnvelopeAsync(object? query = null, CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.Address>>>(HttpMethod.Get, "/addresses", query, null, ct);
+    public Task<ListEnvelope<List<Models.Address>>?> ListWithEnvelopeAsync(object? query = null, CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.Address>>>(HttpMethod.Get, "/addresses", query, null, ct, responseProperty: null);
     public Task<Dictionary<string, object>?> GetAsync(string addressId, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Get, $"/addresses/{Uri.EscapeDataString(addressId)}", null, null, ct);
     public Task<Dictionary<string, object>?> DeleteAsync(string addressId, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Delete, $"/addresses/{Uri.EscapeDataString(addressId)}", null, null, ct);
 }
@@ -373,9 +382,9 @@ public class WebhooksResource
     private readonly GeliverClient _c;
     internal WebhooksResource(GeliverClient c) { _c = c; }
     public Task<Dictionary<string, object>?> CreateAsync(string url, string? type = null, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Post, "/webhook", null, type is null ? new { url } : new { url, type }, ct);
-    public Task<Dictionary<string, object>?> ListAsync(CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Get, "/webhook", null, null, ct);
+    public Task<Dictionary<string, object>?> ListAsync(CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Get, "/webhook", null, null, ct, responseProperty: null);
     public Task<List<Models.Webhook>?> ListTypedAsync(CancellationToken ct = default) => _c.RequestAsync<List<Models.Webhook>>(HttpMethod.Get, "/webhook", null, null, ct);
-    public Task<ListEnvelope<List<Models.Webhook>>?> ListWithEnvelopeAsync(CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.Webhook>>>(HttpMethod.Get, "/webhook", null, null, ct);
+    public Task<ListEnvelope<List<Models.Webhook>>?> ListWithEnvelopeAsync(CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.Webhook>>>(HttpMethod.Get, "/webhook", null, null, ct, responseProperty: null);
     public Task<Dictionary<string, object>?> DeleteAsync(string webhookId, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Delete, $"/webhook/{Uri.EscapeDataString(webhookId)}", null, null, ct);
     public Task<Dictionary<string, object>?> TestByIdAsync(string webhookId, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Put, "/webhook", null, new { id = webhookId }, ct);
     public Task<Dictionary<string, object>?> TestAsync(string type, string url, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Put, "/webhook", null, new { type, url }, ct);
@@ -404,7 +413,7 @@ public class ProvidersResource
     private readonly GeliverClient _c;
     internal ProvidersResource(GeliverClient c) { _c = c; }
     public Task<List<Models.ProviderAccount>?> ListAccountsAsync(CancellationToken ct = default) => _c.RequestAsync<List<Models.ProviderAccount>>(HttpMethod.Get, "/provideraccounts", null, null, ct);
-    public Task<ListEnvelope<List<Models.ProviderAccount>>?> ListAccountsWithEnvelopeAsync(CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.ProviderAccount>>>(HttpMethod.Get, "/provideraccounts", null, null, ct);
+    public Task<ListEnvelope<List<Models.ProviderAccount>>?> ListAccountsWithEnvelopeAsync(CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.ProviderAccount>>>(HttpMethod.Get, "/provideraccounts", null, null, ct, responseProperty: null);
     public Task<Models.ProviderAccount?> CreateAccountAsync(object body, CancellationToken ct = default) => _c.RequestAsync<Models.ProviderAccount>(HttpMethod.Post, "/provideraccounts", null, body, ct);
     public Task<Dictionary<string, object>?> DeleteAccountAsync(string providerAccountId, bool? isDeleteAccountConnection = null, CancellationToken ct = default)
     {
@@ -419,7 +428,7 @@ public class ParcelTemplatesResource
     internal ParcelTemplatesResource(GeliverClient c) { _c = c; }
     public Task<Models.ParcelTemplate?> CreateAsync(object body, CancellationToken ct = default) => _c.RequestAsync<Models.ParcelTemplate>(HttpMethod.Post, "/parceltemplates", null, body, ct);
     public Task<List<Models.ParcelTemplate>?> ListAsync(CancellationToken ct = default) => _c.RequestAsync<List<Models.ParcelTemplate>>(HttpMethod.Get, "/parceltemplates", null, null, ct);
-    public Task<ListEnvelope<List<Models.ParcelTemplate>>?> ListWithEnvelopeAsync(CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.ParcelTemplate>>>(HttpMethod.Get, "/parceltemplates", null, null, ct);
+    public Task<ListEnvelope<List<Models.ParcelTemplate>>?> ListWithEnvelopeAsync(CancellationToken ct = default) => _c.RequestAsync<ListEnvelope<List<Models.ParcelTemplate>>>(HttpMethod.Get, "/parceltemplates", null, null, ct, responseProperty: null);
     public Task<Dictionary<string, object>?> DeleteAsync(string templateId, CancellationToken ct = default) => _c.RequestAsync<Dictionary<string, object>>(HttpMethod.Delete, $"/parceltemplates/{Uri.EscapeDataString(templateId)}", null, null, ct);
 }
 
@@ -451,5 +460,12 @@ public class OrganizationsResource
     public Task<Models.CurrentOrganization?> GetCurrentAsync(CancellationToken ct = default) =>
         _c.RequestAsync<Models.CurrentOrganization>(HttpMethod.Get, "/organizations/me", null, null, ct);
 
-    public Task<Models.Organization?> GetBalanceAsync(string organizationId, CancellationToken ct = default) => _c.RequestAsync<Models.Organization>(HttpMethod.Get, $"/organizations/{Uri.EscapeDataString(organizationId)}/balance", null, null, ct);
+    private sealed record BalanceResponse(string? Data, string? Debt);
+
+    public async Task<Models.Organization?> GetBalanceAsync(string organizationId, CancellationToken ct = default)
+    {
+        var balance = await _c.RequestAsync<BalanceResponse>(HttpMethod.Get,
+            $"/organizations/{Uri.EscapeDataString(organizationId)}/balance", ct: ct, responseProperty: null);
+        return balance == null ? null : new Models.Organization { Balance = balance.Data, Debt = balance.Debt };
+    }
 }

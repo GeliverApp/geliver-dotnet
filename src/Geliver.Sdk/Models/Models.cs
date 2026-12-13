@@ -175,7 +175,7 @@ public class Order {
   public string? BuyerShippingCostCurrency { get; set; }
   public string? CreatedAt { get; set; }
   public string? Id { get; set; }
-  public DbStringArray? ItemIDs { get; set; }
+  public List<string>? ItemIDs { get; set; }
   public string? MerchantCode { get; set; }
   public string? Notes { get; set; }
   public string? OrderCode { get; set; }
@@ -481,6 +481,7 @@ public class Organization {
   public string? Id { get; set; }
   public string? Name { get; set; }
   public string? Owner { get; set; }
+  public string? Debt { get; set; }
   public string? Balance { get; set; }
   public string? Currency { get; set; }
   public string? CreatedAt { get; set; }

@@ -6,10 +6,17 @@ This file documents notable changes in the SDK.
 
 ## Sürüm / Version
 
-- Türkçe: Bu değişiklikler `2.1.0` sürümünde yer alır.
-- English: These changes are included in version `2.1.0`.
+- Türkçe: Bu değişiklikler `2.1.1` sürümünde yer alır.
+- English: These changes are included in version `2.1.1`.
 
 ## Türkçe
+
+### 2.1.1
+
+- Bakiye sorgusu hem bakiye hem de borç tutarını döndürür.
+- HTTP istemcisi yalnızca GET isteklerini otomatik tekrarlar.
+- Liste yanıtlarında sayfalama ve `data` korunur. `Order.ItemIDs` metin listesi olarak okunur.
+- Fiyat sorguları ve paket ölçülerinde bölge ayarından bağımsız ondalık nokta ve doğru alan adları kullanılır.
 
 ### 2.1.0
 
@@ -52,6 +59,13 @@ This file documents notable changes in the SDK.
 - README ve örnekler, etiketin daha sonra `Transactions.AcceptOfferAsync(...)` ile satın alınabileceğini açıklar.
 
 ## English
+
+### 2.1.1
+
+- Organization balance requests return both balance and debt.
+- Automatic retries apply only to GET requests.
+- List envelopes retain pagination and `data`. `Order.ItemIDs` is read as a list of strings.
+- Price queries and package measurements use the API field names and a decimal point regardless of locale.
 
 ### 2.1.0
 

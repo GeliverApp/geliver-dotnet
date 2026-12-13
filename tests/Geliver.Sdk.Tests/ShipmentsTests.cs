@@ -25,15 +25,18 @@ class FakeHandler : HttpMessageHandler
 
 class CaptureOnceHandler : HttpMessageHandler
 {
+    public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+    public int Calls { get; private set; }
     public HttpRequestMessage? LastRequest { get; private set; }
     public string? LastBody { get; private set; }
     public string ResponseJson { get; set; } = "{\"result\":true, \"data\":{\"id\":\"ret-1\"}}";
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        Calls++;
         LastRequest = request;
         LastBody = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
-        return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ResponseJson) };
+        return new HttpResponseMessage(Status) { Content = new StringContent(ResponseJson) };
     }
 }
 
